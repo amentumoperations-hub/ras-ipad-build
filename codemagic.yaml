@@ -1,0 +1,97 @@
+# ==========================================================================
+# Codemagic builds for the RAS iPad app.
+#
+# Pick one of these two workflows when you start a build in Codemagic:
+#
+#   ipad-unsigned    FREE — no Apple Developer account needed.
+#                    Builds RAS-unsigned.ipa. Download it, then install it on
+#                    your iPad with Sideloadly and your normal Apple ID, which
+#                    signs it for that iPad (it stops opening after 7 days;
+#                    reinstall to refresh). See README.md.
+#
+#   ipad-testflight  Needs the paid Apple Developer Program ($99/year).
+#                    Builds a signed app and uploads it to TestFlight, so any
+#                    tester installs it from Apple's TestFlight app.
+#
+# Both first turn RAS.swiftpm into a normal Xcode project with XcodeGen
+# (project.yml), because Codemagic builds Xcode projects, not Swift
+# Playgrounds packages.
+# ==========================================================================
+
+workflows:
+  ipad-unsigned:
+    name: RAS iPad – unsigned (free)
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+
+      - name: Generate the Xcode project
+        script: xcodegen generate
+
+      - name: Build the app without signing
+        script: |
+          set -eo pipefail
+          mkdir -p build
+          xcodebuild build \
+            -project RAS.xcodeproj \
+            -scheme RAS \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/DerivedData \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build/xcodebuild.log
+
+      - name: Package it as an .ipa
+        script: |
+          set -e
+          rm -rf build/Payload
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/RAS.app build/Payload/
+          cd build
+          zip -qry RAS-unsigned.ipa Payload
+    artifacts:
+      - build/RAS-unsigned.ipa
+      - build/xcodebuild.log
+
+  ipad-testflight:
+    name: RAS iPad – TestFlight (paid Apple account)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    integrations:
+      # The name you gave your App Store Connect API key in Codemagic
+      # (Settings → Integrations → Developer Portal). Change it to match.
+      app_store_connect: RAS App Store Connect
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.ras.radiationanalysis
+    scripts:
+      - name: Install XcodeGen
+        script: brew install xcodegen
+
+      - name: Generate the Xcode project
+        script: xcodegen generate
+
+      - name: Apply the signing profiles
+        script: xcode-project use-profiles
+
+      - name: Set the build number
+        script: agvtool new-version -all "$BUILD_NUMBER"
+
+      - name: Build the signed .ipa
+        script: xcode-project build-ipa --project RAS.xcodeproj --scheme RAS
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

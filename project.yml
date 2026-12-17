@@ -1,0 +1,69 @@
+# ==========================================================================
+# XcodeGen spec for the RAS iPad app.
+#
+# Turns the sources inside RAS.swiftpm into a regular Xcode project
+# (RAS.xcodeproj) so command-line builds — Codemagic — can build and sign
+# it. Codemagic runs `xcodegen generate` on every build; you never need to
+# run it yourself. RAS.swiftpm is unchanged and still opens in Swift
+# Playgrounds and Xcode as before.
+# ==========================================================================
+
+name: RAS
+
+options:
+  deploymentTarget:
+    iOS: "17.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    VERSIONING_SYSTEM: apple-generic
+
+targets:
+  RAS:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    # The package's folders, listed one by one so the .swiftpm folder
+    # itself is never treated as a single file.
+    sources:
+      - path: RAS.swiftpm/App
+      - path: RAS.swiftpm/Backend
+      - path: RAS.swiftpm/Models
+      - path: RAS.swiftpm/Simulation
+      - path: RAS.swiftpm/State
+      - path: RAS.swiftpm/Theme
+      - path: RAS.swiftpm/Views
+      - path: RAS.swiftpm/Assets.xcassets
+    settings:
+      base:
+        PRODUCT_NAME: RAS
+        # Must match bundleIdentifier in RAS.swiftpm/Package.swift and the
+        # bundle_identifier in codemagic.yaml.
+        PRODUCT_BUNDLE_IDENTIFIER: com.ras.radiationanalysis
+        TARGETED_DEVICE_FAMILY: "2" # iPad only
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: "YES"
+        INFOPLIST_KEY_CFBundleDisplayName: RAS
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: >-
+          UIInterfaceOrientationPortrait
+          UIInterfaceOrientationPortraitUpsideDown
+          UIInterfaceOrientationLandscapeLeft
+          UIInterfaceOrientationLandscapeRight
+
+schemes:
+  RAS:
+    build:
+      targets:
+        RAS: all
+    run:
+      config: Debug
+    archive:
+      config: Release
